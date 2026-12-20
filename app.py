@@ -36,8 +36,7 @@ with st.sidebar:
     st.header('About')
     st.write('Model: tuned Gradient Boosting pipeline (preprocessing + model).')
     st.write('Test ROC-AUC ≈ 0.78. Amounts are in NT$ (New Taiwan dollars).')
-    st.caption('Repayment status: -2 = no consumption, -1 = paid in full, 0 = revolving credit, '
-               '1-8 = months of payment delay.')
+    st.caption('Tip: being late with payments (especially recently) is the strongest warning sign of default.')
 
 st.subheader('1. Client profile')
 c1, c2, c3, c4, c5 = st.columns(5)
@@ -47,24 +46,39 @@ sex = c3.selectbox('Sex', ['Male', 'Female'])
 education = c4.selectbox('Education', ['Graduate school', 'University', 'High school', 'Others'], index=1)
 marriage = c5.selectbox('Marital status', ['Married', 'Single', 'Others'], index=1)
 
-st.subheader('2. Repayment status (last 6 months)')
-st.caption('PAY_1 = most recent month (September), PAY_6 = oldest (April).')
+MONTHS = ['September', 'August', 'July', 'June', 'May', 'April']   # index 0 = most recent month (suffix 1)
+
+STATUS_TEXT = {
+    -2: 'No card use',
+    -1: 'Paid in full',
+    0: 'Paid minimum',
+    1: '1 month late', 2: '2 months late', 3: '3 months late', 4: '4 months late',
+    5: '5 months late', 6: '6 months late', 7: '7 months late', 8: '8 months late',
+}
+
+st.subheader('2. Repayment status in each of the last 6 months')
+st.caption('Was the client on time or late with the payment? September is the most recent month. '
+           '"Paid in full" = cleared the whole bill; "Paid minimum" = paid only the minimum and kept a balance; '
+           '"No card use" = nothing was spent that month.')
 cols = st.columns(6)
 pay = {}
-for i, col in enumerate(cols, start=1):
-    pay[f'PAY_{i}'] = col.slider(f'PAY_{i}', min_value=-2, max_value=8, value=0)
+for i, (col, month) in enumerate(zip(cols, MONTHS), start=1):
+    pay[f'PAY_{i}'] = col.selectbox(f'{month}', options=list(STATUS_TEXT.keys()), index=2,
+                                    format_func=lambda v: STATUS_TEXT[v], key=f'pay{i}')
 
-st.subheader('3. Bill amounts (NT$)')
+st.subheader('3. Monthly bill: how much the client owed (NT$)')
+st.caption('The amount shown on the credit card statement each month.')
 cols = st.columns(6)
 bills = {}
-for i, col in enumerate(cols, start=1):
-    bills[f'BILL_AMT{i}'] = col.number_input(f'BILL_AMT{i}', min_value=-350000, max_value=1700000, value=20000, step=1000)
+for i, (col, month) in enumerate(zip(cols, MONTHS), start=1):
+    bills[f'BILL_AMT{i}'] = col.number_input(f'{month}', min_value=-350000, max_value=1700000, value=20000, step=1000, key=f'bill{i}')
 
-st.subheader('4. Previous payment amounts (NT$)')
+st.subheader('4. Monthly payment: how much the client paid (NT$)')
+st.caption('The amount the client actually paid toward the card that month. 0 means nothing was paid.')
 cols = st.columns(6)
 pays = {}
-for i, col in enumerate(cols, start=1):
-    pays[f'PAY_AMT{i}'] = col.number_input(f'PAY_AMT{i}', min_value=0, max_value=1700000, value=2000, step=500)
+for i, (col, month) in enumerate(zip(cols, MONTHS), start=1):
+    pays[f'PAY_AMT{i}'] = col.number_input(f'{month} ', min_value=0, max_value=1700000, value=2000, step=500, key=f'paid{i}')
 
 if st.button('Predict', type='primary'):
     # --- basic input validation ---
